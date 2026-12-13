@@ -7,6 +7,7 @@ import { drawEram, ERAM_DEFAULTS, eramHelp } from "./scopes/eram.js";
 import { drawAsde, ASDE_DEFAULTS, asdeHelp } from "./scopes/asde.js";
 import { execute, flightPlan } from "./core/commands.js";
 import { Windows } from "./ui/windows.js";
+import { webFeed } from "./core/webfeed.js";
 
 const TOP = 28;
 
@@ -313,30 +314,34 @@ function maybeAlarm() {
 }
 
 function startFeed() {
-  if (app.server === "demo" || !window.feed) {
+  const feed = window.feed || webFeed();
+  app.web = !window.feed;
+  if (app.server === "demo") {
     app.feedState = "DEMO";
     app.sim = new Sim(app.nav, app.store, app.focus);
     app.sim.start();
     return;
   }
-  window.feed.on("feed:acft", (d) => app.store.ingest(d, Date.now()));
+  feed.on("feed:acft", (d) => app.store.ingest(d, Date.now()));
   const cached = app.server === "main" ? app.store.loadPlans() : 0;
   app.fpl = { relay: "wait", count: 0, error: "", live: false, cached };
   if (cached) app.wins.push(`Loaded ${cached} saved flight plans from last session`);
   setInterval(() => app.store.savePlans(), 30000);
   window.addEventListener("beforeunload", () => app.store.savePlans());
-  window.feed.on("feed:fplstatus", (s) => {
+  feed.on("feed:fplstatus", (s) => {
+    if (s.recorded != null && app.fpl.recorded == null) { app.fpl.recorded = s.recorded; app.wins.push(`Server has ${s.recorded} recorded flight plans`); }
+    if (s.relay === "none" || s.relay == null && !s.live) return;
     if (s.live) { if (!app.fpl.live) app.wins.push("Live flight plan feed working"); app.fpl.live = true; return; }
     const was = app.fpl.relay;
     Object.assign(app.fpl, s);
     if (was !== s.relay) app.wins.push(s.relay === "ok" ? `Flight plan relay OK: ${s.count} filed plans loaded` : `Flight plan relay failed: ${s.error}`);
   });
-  window.feed.on("feed:plan", (d) => app.store.ingestPlan(d));
-  window.feed.on("feed:plans", (list) => { for (const p of list) app.store.ingestPlan(p, true); });
-  window.feed.on("feed:controllers", (d) => app.store.ingestControllers(d));
-  window.feed.on("feed:atis", (d) => app.store.ingestAtis(d));
-  window.feed.on("feed:status", (s) => { app.feedState = s.state; });
-  window.feed.start(app.server);
+  feed.on("feed:plan", (d) => app.store.ingestPlan(d));
+  feed.on("feed:plans", (list) => { for (const p of list) app.store.ingestPlan(p, true); });
+  feed.on("feed:controllers", (d) => app.store.ingestControllers(d));
+  feed.on("feed:atis", (d) => app.store.ingestAtis(d));
+  feed.on("feed:status", (s) => { app.feedState = s.state; });
+  feed.start(app.server);
 }
 
 function setupBar() {
@@ -375,8 +380,8 @@ function paintBar() {
   const f = app.fpl || {};
   const fpl = $("b-fpl");
   fpl.textContent = `FPL ${matched}/${tracks.length}`;
-  fpl.className = "cell " + (app.server === "demo" ? "ok" : f.relay === "ok" || f.live ? "ok" : f.relay === "fail" ? "bad" : "warn");
-  fpl.title = app.server === "demo" ? "Demo flight plans" : `Planes with a flight plan: ${matched} of ${tracks.length}\nRelay: ${f.relay === "ok" ? "OK, " + f.count + " plans" : f.relay === "fail" ? "failed (" + f.error + ")" : "waiting"}\nLive feed: ${f.live ? "receiving" : "no new plans yet"}\nSaved from last session: ${f.cached || 0}`;
+  fpl.className = "cell " + (app.server === "demo" ? "ok" : f.relay === "ok" || f.live || f.recorded > 0 ? "ok" : f.relay === "fail" ? "bad" : "warn");
+  fpl.title = app.server === "demo" ? "Demo flight plans" : `Planes with a flight plan: ${matched} of ${tracks.length}\nRelay: ${f.relay === "ok" ? "OK, " + f.count + " plans" : f.relay === "fail" ? "failed (" + f.error + ")" : "waiting"}\nLive feed: ${f.live ? "receiving" : "no new plans yet"}\nSaved from last session: ${f.cached || 0}${f.recorded != null ? "\\nRecorded by server: " + f.recorded : ""}`;
   for (const b of document.querySelectorAll("#bar button[data-w]")) b.classList.toggle("on", app.wins.visible(b.dataset.w));
 }
 
