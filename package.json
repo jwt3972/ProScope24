@@ -1,0 +1,51 @@
+{
+  "name": "atc24-pro-scope",
+  "productName": "ATC24 Pro Scope",
+  "version": "1.0.0",
+  "description": "Real-world style STARS, ERAM and ASDE-X radar scopes for ATC24 / PTFS",
+  "main": "src/main/main.js",
+  "author": "Jacob",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win zip",
+    "navdata": "node tools/build-navdata.mjs",
+    "maps": "python tools/maps/fit.py && python tools/maps/enroute.py && python tools/maps/ground.py && python tools/maps/render.py"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "ptfst-db": "2.1.0"
+  },
+  "build": {
+    "appId": "com.jacob.atc24proscope",
+    "productName": "ATC24 Pro Scope",
+    "artifactName": "ATC24-Pro-Scope-win.${ext}",
+    "files": [
+      "src/**/*",
+      "assets/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "win": {
+      "target": [
+        "zip"
+      ],
+      "icon": "assets/icon.png",
+      "signAndEditExecutable": false
+    },
+    "extraFiles": [
+      {
+        "from": "README.md",
+        "to": "README.txt"
+      }
+    ]
+  }
+}
