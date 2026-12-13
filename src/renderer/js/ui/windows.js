@@ -1,4 +1,5 @@
 import { pad, utc, STUDS_PER_NM, dist } from "../core/util.js";
+import { Ifr } from "./ifr.js";
 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -12,10 +13,13 @@ const WINDOWS = {
   arr: { title: "Arrival List", x: 250, y: -230, w: 470 },
   stn: { title: "Station List", x: -232, y: 110, w: 222 },
   atis: { title: "ATIS List", x: -232, y: 300, w: 222 },
-  msg: { title: "Messages", x: -412, y: -160, w: 402, h: 110 },
+  ifr: { title: "IFR Clearance", x: -560, y: 100, w: 540, hidden: true },
+  msg: { title: "System Log", x: -412, y: -160, w: 402, h: 110 },
 };
 
 export class Windows {
+  static z = 10;
+
   constructor(app) {
     this.app = app;
     this.root = document.getElementById("wins");
@@ -25,6 +29,7 @@ export class Windows {
     this.lastResponse = "";
     this.onlyUnstaffed = LS.get("wins.unstaffed", false);
     for (const [id, def] of Object.entries(WINDOWS)) this.make(id, def);
+    this.ifr = new Ifr(app, this.els.ifr.querySelector(".win-b"));
     setInterval(() => this.update(), 1000);
     this.update();
   }
@@ -32,18 +37,22 @@ export class Windows {
   make(id, def) {
     const st = this.state[id] || {};
     const el = document.createElement("div");
-    el.className = "win";
+    el.className = `win win-${id}`;
     el.innerHTML = `<div class="win-h"><span>${def.title}</span><b class="win-c">${st.collapsed ? "▼" : "▲"}</b></div><div class="win-b"></div>`;
     const W = window.innerWidth;
     const H = window.innerHeight;
-    const x = st.x ?? (def.x < 0 ? W + def.x : def.x);
-    const y = st.y ?? (def.y < 0 ? H + def.y : def.y);
-    Object.assign(el.style, { left: x + "px", top: y + "px", width: (st.w || def.w) + "px" });
+    const valid = Number.isFinite(st.x) && Number.isFinite(st.y) && !(st.x === 0 && st.y === 0);
+    const x = valid ? st.x : def.x < 0 ? W + def.x : def.x;
+    const y = valid ? st.y : def.y < 0 ? H + def.y : def.y;
+    Object.assign(el.style, { left: x + "px", top: y + "px", width: (st.w > 120 ? st.w : def.w) + "px" });
     if (def.h) el.querySelector(".win-b").style.height = def.h + "px";
     if (st.collapsed) el.classList.add("collapsed");
-    if (st.hidden) el.classList.add("hidden");
+    if (st.hidden ?? def.hidden) el.classList.add("hidden");
     this.root.appendChild(el);
     this.els[id] = el;
+    this.defs = this.defs || {};
+    this.defs[id] = def;
+    this.clamp(el);
     const head = el.querySelector(".win-h");
     head.addEventListener("mousedown", (e) => {
       if (e.target.classList.contains("win-c")) return;
@@ -62,20 +71,48 @@ export class Windows {
       el.querySelector(".win-c").textContent = el.classList.contains("collapsed") ? "▼" : "▲";
       this.save();
     };
-    el.addEventListener("mousedown", () => { el.parentNode.appendChild(el); });
+    el.addEventListener("mousedown", () => { el.style.zIndex = String(++Windows.z); });
   }
 
   toggle(id) {
     this.els[id].classList.toggle("hidden");
+    if (id === "ifr" && this.visible("ifr")) this.ifr.update(true);
     this.save();
   }
 
   visible(id) { return !this.els[id].classList.contains("hidden"); }
 
+  clamp(el) {
+    const x = parseFloat(el.style.left) || 0;
+    const y = parseFloat(el.style.top) || 0;
+    const w = parseFloat(el.style.width) || 200;
+    el.style.left = Math.max(0, Math.min(window.innerWidth - Math.min(w, 120), x)) + "px";
+    el.style.top = Math.max(32, Math.min(window.innerHeight - 30, y)) + "px";
+  }
+
+  clampAll() {
+    for (const el of Object.values(this.els)) this.clamp(el);
+  }
+
+  reset() {
+    LS.set("wins", {});
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    for (const [id, el] of Object.entries(this.els)) {
+      const def = this.defs[id];
+      Object.assign(el.style, { left: (def.x < 0 ? W + def.x : def.x) + "px", top: (def.y < 0 ? H + def.y : def.y) + "px", width: def.w + "px", zIndex: "" });
+      el.classList.remove("collapsed");
+      el.classList.toggle("hidden", !!def.hidden);
+      el.querySelector(".win-c").textContent = "\u25b2";
+      this.clamp(el);
+    }
+    this.save();
+  }
+
   save() {
     const out = {};
     for (const [id, el] of Object.entries(this.els)) {
-      out[id] = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, collapsed: el.classList.contains("collapsed"), hidden: el.classList.contains("hidden") };
+      out[id] = { x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 32, w: parseFloat(el.style.width) || this.defs[id].w, collapsed: el.classList.contains("collapsed"), hidden: el.classList.contains("hidden") };
     }
     LS.set("wins", out);
   }
@@ -144,15 +181,15 @@ export class Windows {
           <td><input data-f="sid" value="${esc(t.sid || "")}" maxlength="8"></td>
           <td><input data-f="rwy" value="${esc(t.rwy || "")}" maxlength="3" class="s"></td>
           <td><input data-f="clmb" value="${t.assignedAlt != null ? pad(Math.round(t.assignedAlt / 100), 3) : ""}" maxlength="3" class="s"></td>
-          <td>${esc(store.beacon(t))}</td>
-          <td class="chk" data-f="del">${t.del ? "✓" : ""}</td>
-          <td class="chk" data-f="clr">${t.clr ? "✓" : ""}</td>
+          <td><input data-f="code" value="${esc(t.code || "")}" maxlength="4" class="s" placeholder="${esc(store.beacon(t))}"></td>
+          <td class="chk" data-f="del"><span class="cb${t.del ? " on" : ""}"></span></td>
+          <td class="chk" data-f="clr"><span class="cb${t.clr ? " on" : ""}"></span></td>
           <td>${t.fp.rules === "VFR" ? "V" : "I"}</td>
           <td class="st st-${this.status(t).replace("/", "")}">${this.status(t)}</td>
           <td><input data-f="rmk" value="${esc(t.rmk || "")}" maxlength="20"></td></tr>`);
       }
       if (!rows.length) html.push(`<tr><td colspan="16" class="empty">${app.feedState === "FEED LOST" ? "Not connected" : "No departures"}</td></tr>`);
-      html.push(`</table><label class="opt"><input type="checkbox" data-f="unstaffed" ${this.onlyUnstaffed ? "checked" : ""}> only show departures where no local atc is online</label>`);
+      html.push(`</table><label class="opt"><input type="checkbox" data-f="unstaffed" ${this.onlyUnstaffed ? "checked" : ""}> Only show departures where no local ATC is online</label>`);
       body.innerHTML = html.join("");
       this.bindList(body);
     }
@@ -191,6 +228,8 @@ export class Windows {
       this.bindList(body);
     }
 
+    if (this.ifr && this.visible("ifr")) this.ifr.update();
+
     const stn = this.els.stn.querySelector(".win-b");
     const online = store.controllers.filter((c) => c.holder);
     stn.innerHTML = online.length
@@ -208,7 +247,7 @@ export class Windows {
     const msg = this.els.msg.querySelector(".win-b");
     const html = this.log.slice(-60).map((l) => `<div>${esc(l)}</div>`).join("");
     if (msg.dataset.n !== String(this.log.length)) {
-      msg.innerHTML = html || `<div class="empty">Command responses show here</div>`;
+      msg.innerHTML = html || `<div class="empty">No messages</div>`;
       msg.dataset.n = String(this.log.length);
       msg.scrollTop = msg.scrollHeight;
     }
@@ -244,6 +283,13 @@ export class Windows {
         if (!t) return;
         const v = inp.value.trim().toUpperCase();
         if (inp.dataset.f === "clmb") t.assignedAlt = /^\d{1,3}$/.test(v) ? +v * 100 : null;
+        else if (inp.dataset.f === "code") {
+          if (!/^[0-7]{4}$/.test(v)) { inp.value = t.code || ""; app.wins.push("Squawk must be 4 digits 0-7"); inp.blur(); return; }
+          if (t.code) app.store.codes.delete(t.code);
+          t.code = v;
+          app.store.codes.add(v);
+          if (t.fp) t.fp.code = v;
+        }
         else t[inp.dataset.f] = v;
         inp.blur();
       };
@@ -252,7 +298,14 @@ export class Windows {
         if (e.key === "Enter") commit();
         if (e.key === "Escape") inp.blur();
       };
-      inp.onblur = () => { const t = app.store.tracks.get(inp.closest("tr").dataset.k); if (t && inp.dataset.f !== "clmb") t[inp.dataset.f] = inp.value.trim().toUpperCase(); else if (t) commit(); };
+      inp.onblur = () => {
+        const t = app.store.tracks.get(inp.closest("tr").dataset.k);
+        if (!t) return;
+        const f = inp.dataset.f;
+        if (f === "code") { if (inp.value.trim() !== (t.code || "")) commit(); }
+        else if (f === "clmb") commit();
+        else t[f] = inp.value.trim().toUpperCase();
+      };
     }
   }
 }

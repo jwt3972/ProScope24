@@ -1,6 +1,6 @@
 # ATC24 Pro Scope
 
-Real-world style radar scopes for **ATC24 / PTFS**, built as a Windows desktop app.
+Real-world style radar scopes for **ATC24 / PTFS**, as a Windows desktop app and a website.
 
 | Position | Scope |
 |---|---|
@@ -16,13 +16,43 @@ Real-world style radar scopes for **ATC24 / PTFS**, built as a Windows desktop a
 - Flight plan callsigns and altitude on every data block (`BAW1020 072↑080`)
 - Islands, sector boundaries and airport ground maps (runways, taxiways, stands)
 - Departure List, Arrival List, Station List, ATIS List and message log windows
+- IFR Clearance generator: picks the departure runway from ATIS, suggests a SID toward the destination,
+  assigns a squawk and copies a ready-to-send clearance
 - Heading line: left-drag anywhere for headings at both ends and distance in NM
 - Double-click a plane to assign heading, altitude, speed or direct-to
 - STARS-style and ERAM-style command entry, conflict alerts, emergency alerts
 - ASDE-X runway incursion alerts with voice callouts
 - Demo traffic mode for practicing vectors
 
-## Download and run
+## Website version
+
+The website needs a small Node server, because 24data does not allow browsers to connect directly.
+The server keeps **one** connection to 24data, caches the data and streams it to every visitor, so
+it stays inside the 24data rate limits no matter how many people use the site. It also records every
+flight plan it sees for 3 hours, so plans filed before someone opens the site still show up.
+
+```bash
+npm install --omit=dev
+npm run web        # http://localhost:8080
+```
+
+| Setting (env var) | Default | Purpose |
+|---|---|---|
+| `PORT` | `8080` | Port to listen on |
+| `DATA_DIR` | `server/data` | Where recorded flight plans are saved |
+| `FPL_RELAY` | awdev relay | Extra source of filed plans, set empty to disable |
+
+### Hosting on Render (free)
+
+1. Push this repo to GitHub.
+2. On [render.com](https://render.com), click **New** then **Blueprint**, pick this repo, and click **Apply**.
+   `render.yaml` sets everything up.
+3. Open the `.onrender.com` link Render gives you.
+
+Render's free plan sleeps after 15 minutes with no visitors, which pauses flight plan recording.
+For 24/7 recording use a paid plan or any always-on Node host (Railway, Fly.io, a VPS).
+
+## Desktop app
 
 1. Grab the latest `ATC24-Pro-Scope-win.zip` from Releases and unzip the whole folder.
 2. Open `ATC24 Pro Scope.exe`. If SmartScreen appears, click **More info** then **Run anyway**.
@@ -43,6 +73,8 @@ Real-world style radar scopes for **ATC24 / PTFS**, built as a Windows desktop a
 | F1 | Full command list for the current scope |
 | Ctrl + 1 / 2 / 3 / 4 | Switch to GND / TWR / APP / CTR |
 | F11 | Fullscreen |
+| ALIGN (ground scope) | Line the airport map up with live traffic: drag, rotate, resize, or AUTO from takeoff/landing rolls |
+| `WINRESET` + Enter | Move all list windows back to their default spots |
 
 ## Build from source
 
@@ -70,6 +102,7 @@ npm run maps       # set PTFS_CHARTS if the clone is somewhere else
 ## Project layout
 
 ```
+server/              Website server (24data relay, flight plan recorder, static files)
 src/
   main/              Electron main process (data feed) and preload bridge
   renderer/
@@ -88,6 +121,7 @@ tools/               Data generation scripts
 ## Notes
 
 - Track ownership, handoffs and assignments are local to your screen and do not sync between controllers.
+- Pilots never see anything from this scope; it is a controller tool only.
 - Map alignment is derived from community charts and may be slightly off in places.
 
 ## Credits

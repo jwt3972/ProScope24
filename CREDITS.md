@@ -17,6 +17,8 @@
   These adapted map files are shared under the same **CC BY-SA 4.0** license.
 
 ## Software
+- [IBM Plex Mono](https://github.com/IBM/plex) font, SIL Open Font License 1.1 (`src/renderer/fonts/OFL.txt`).
+- [Node.js](https://nodejs.org) for the website server.
 - [Electron](https://www.electronjs.org) and [ws](https://github.com/websockets/ws) (MIT).
 
 This project is not affiliated with or endorsed by ATC24 or Pilot Training Flight Simulator.

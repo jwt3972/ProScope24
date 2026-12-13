@@ -144,6 +144,7 @@ function global(app, text) {
     case "POS": if (["GND", "TWR", "APP", "CTR"].includes(a1)) { app.switchPosition(a1); return null; } return "ILL POS";
     case "APT": { const ap = app.nav.aptMap.get(a1 || ""); if (!ap) return "ILL APT"; app.switchAirport(ap.icao); return null; }
     case "HELP": app.toggleHelp(); return null;
+    case "WINRESET": case "RESETWIN": app.wins?.reset(); return "WINDOWS RESET";
   }
   return undefined;
 }
