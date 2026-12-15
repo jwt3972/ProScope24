@@ -37,7 +37,8 @@ function synthRunways(apt) {
 }
 
 const ALIGN_KEY = "nav.align";
-const aligns = (() => { try { return JSON.parse(localStorage.getItem(ALIGN_KEY) || "{}"); } catch { return {}; } })();
+const aligns = {};
+try { localStorage.removeItem(ALIGN_KEY); } catch {}
 
 function alignFn(apt) {
   const { dx, dy, rot, scale } = apt.align;

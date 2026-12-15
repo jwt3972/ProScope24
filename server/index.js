@@ -209,6 +209,10 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); return res.end(); }
   if (url.pathname === "/api/stream") return stream(req, res, url);
+  if (url.pathname === "/ping") {
+    res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
+    return res.end("ok");
+  }
   if (url.pathname === "/api/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ ws: state.ws, main: feedState("main"), clients: clients.size, plans: state.main.plans.size, relay: state.relay }));

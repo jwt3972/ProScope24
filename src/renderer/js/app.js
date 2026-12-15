@@ -8,9 +8,9 @@ import { drawAsde, ASDE_DEFAULTS, asdeHelp } from "./scopes/asde.js";
 import { execute, flightPlan } from "./core/commands.js";
 import { Windows } from "./ui/windows.js";
 import { drawBase } from "./scopes/maps.js";
+import { THEMES, theme, setTheme, savedTheme } from "./core/theme.js";
 import { webFeed } from "./core/webfeed.js";
 
-const TOP = 28;
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("scope");
@@ -86,7 +86,7 @@ const app = {
     canvas.width = this.w * dpr;
     canvas.height = this.h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const top = this.wins ? TOP : 0;
+    const top = this.wins ? theme.barH : 0;
     const h = this.h - top;
     if (this.scopes.length === 2) {
       const split = Math.round(this.w * 0.58);
@@ -376,6 +376,7 @@ function startFeed() {
 
 function setupBar() {
   $("bar").classList.remove("hidden");
+  if (!window.feed) $("b-dl").classList.remove("hidden");
   const aptSel = $("b-apt");
   for (const a of [...app.nav.airports].sort((x, y) => x.icao.localeCompare(y.icao))) {
     const o = document.createElement("option");
@@ -386,6 +387,15 @@ function setupBar() {
   aptSel.onchange = () => { app.switchAirport(aptSel.value); aptSel.blur(); };
   $("b-view").onchange = () => { app.switchPosition($("b-view").value); $("b-view").blur(); };
   $("b-help").onclick = () => app.toggleHelp();
+  const th = $("b-theme");
+  for (const [id, t] of Object.entries(THEMES)) {
+    const o = document.createElement("option");
+    o.value = id;
+    o.textContent = t.name;
+    th.appendChild(o);
+  }
+  th.value = theme.id;
+  th.onchange = () => { setTheme(th.value); th.blur(); app.layout(); app.wins.clampAll(); };
   for (const b of document.querySelectorAll("#bar button[data-w]")) {
     b.onclick = () => { app.wins.toggle(b.dataset.w); paintBar(); };
   }
@@ -419,10 +429,10 @@ let started = false;
 
 function drawBackdrop() {
   app.layout();
-  ctx.fillStyle = "#0d0e0f";
+  ctx.fillStyle = theme.bg;
   ctx.fillRect(0, 0, app.w, app.h);
   const sc = { view: new View(-1500, 0, 15.5), rect: { x: 0, y: 0, w: app.w, h: app.h } };
-  drawBase(ctx, sc, app.nav, { land: true, fir: true, gnd: false, landFill: "#18191b", landStroke: "#34383c", firColor: "#2c3034" });
+  drawBase(ctx, sc, app.nav, { land: true, fir: true, gnd: false, landFill: theme.land, landStroke: `rgba(${theme.landStroke},0.45)`, firColor: `rgba(${theme.fir},0.25)` });
 }
 
 function setupScreen() {
@@ -446,6 +456,7 @@ function setupScreen() {
   const paintSrv = () => srvKeys.forEach((b) => b.classList.toggle("on", b.dataset.v === $("server").value));
   srvKeys.forEach((b) => (b.onclick = () => { $("server").value = b.dataset.v; paintSrv(); }));
   paintSrv();
+  if (!window.feed) $("so-dl").classList.remove("hidden");
   drawBackdrop();
   window.addEventListener("resize", () => { if (!started) drawBackdrop(); });
   const list = $("fixlist");
@@ -470,6 +481,7 @@ function setupScreen() {
 }
 
 (async () => {
+  setTheme(savedTheme());
   app.nav = await loadNav();
   app.store = new TrackStore(app.nav);
   window.__app = app;

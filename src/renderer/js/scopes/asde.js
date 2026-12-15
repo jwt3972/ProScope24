@@ -1,6 +1,6 @@
 import { STUDS_PER_NM, D2R, angDiff, bearing, dirVec, dist, pad, utc, clamp, say, spokenRunway, beep } from "../core/util.js";
 import { drawBase, drawButtons, layoutButtons } from "./maps.js";
-import { applyAlign, saveAlign, autoAlign } from "../core/nav.js";
+import { theme, keyStyle } from "../core/theme.js";
 
 export const ASDE_DEFAULTS = { tags: true, voice: true, airborne: true, labels: true, bright: 100 };
 
@@ -12,40 +12,13 @@ const STYLE = {
 };
 const COL = { bg: "#111111", rwy: "#4b5159", rwyEdge: "#6c737c", label: "#e8e8e8", dep: "#5fc8ff", arr: "#ffd45f", other: "#d8d8d8", air: "#9fe39f", alert: "#ff3b3b" };
 
-function alignDefs(sc, app) {
-  const apt = app.focusApt();
-  if (!apt) return [{ label: "NO AIRPORT", click: () => { sc.align = false; } }];
-  const al = apt.align;
-  const pts = app.alignPts?.get(apt.icao) || [];
-  const done = () => { saveAlign(apt); sc.align = false; app.response = `${apt.icao} ALIGN SAVED`; app.wins?.push(app.response); };
-  return [
-    { w: 2.4, label: "DRAG MAP TO LINE UP", active: true, click: () => {} },
-    { w: 1.4, label: `ROT ${al.rot >= 0 ? "+" : ""}${al.rot.toFixed(2)}\u00b0`, adjust: (d) => { al.rot += d * 0.25; applyAlign(apt); } },
-    { w: 1.4, label: `SIZE ${(al.scale * 100).toFixed(1)}%`, adjust: (d) => { al.scale = Math.max(0.5, Math.min(2, al.scale * (1 + d * 0.005))); applyAlign(apt); } },
-    { w: 1.5, label: `AUTO (${pts.length} PTS)`, click: () => {
-      const r = autoAlign(apt, pts);
-      app.response = r ? `AUTO ALIGN OK, ${r.used} PTS, AVG ERR ${Math.round(r.err)} STUDS` : `NEED MORE DATA: WATCH ${Math.max(0, 12 - pts.length)}+ MORE TAKEOFF/LANDING ROLL PTS`;
-      app.wins?.push(app.response);
-    } },
-    { w: 1.3, label: "COPY VALUES", click: () => {
-      const t = `${apt.icao} align dx=${al.dx.toFixed(1)} dy=${al.dy.toFixed(1)} rot=${al.rot.toFixed(3)} scale=${al.scale.toFixed(4)}`;
-      try { navigator.clipboard.writeText(t); } catch {}
-      app.response = t; app.wins?.push(t);
-    } },
-    { label: "RESET", click: () => { Object.assign(al, { dx: 0, dy: 0, rot: 0, scale: 1 }); applyAlign(apt); } },
-    { label: "SAVE", click: done },
-  ];
-}
-
 function tbDefs(sc, app) {
   const s = sc.set;
   const tog = (k, label) => ({ label, active: s[k], click: () => { s[k] = !s[k]; } });
-  if (sc.align) return alignDefs(sc, app);
   return [
     { w: 1.4, label: `RANGE ${sc.view.range.toFixed(1)}`, adjust: (d) => { sc.view.range = clamp(+(sc.view.range * (d > 0 ? 1.15 : 1 / 1.15)).toFixed(2), 0.2, 8); } },
     { w: 1.4, label: `ROTATE ${pad(Math.round(sc.view.rot), 3)}`, adjust: (d) => { sc.view.rot = (sc.view.rot + d * 5 + 360) % 360; } },
     { label: "CENTER", click: () => { const a = app.focusApt(); if (a) { sc.view.cx = a.x; sc.view.cy = a.y; } } },
-    { label: "ALIGN", click: () => { sc.align = true; } },
     tog("tags", "TAGS"), tog("airborne", "ARR AIR"), tog("labels", "RWY LBL"), tog("voice", "VOICE"),
     { label: `BRT ${s.bright}`, adjust: (d) => { s.bright = clamp(s.bright + d * 5, 20, 100); } },
     { label: "HELP", click: () => app.toggleHelp() },
@@ -127,7 +100,7 @@ export function drawAsde(ctx, sc, app) {
   const blink = Math.floor(now / 400) % 2 === 0;
 
   ctx.save();
-  ctx.fillStyle = COL.bg;
+  ctx.fillStyle = theme.asde.bg;
   ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.beginPath();
   ctx.rect(scope.x, scope.y, scope.w, scope.h);
@@ -138,7 +111,7 @@ export function drawAsde(ctx, sc, app) {
   const alertRwys = new Set(alerts.map((a) => a.rwy));
   const alertTracks = new Set(alerts.flatMap((a) => a.tracks));
 
-  drawBase(ctx, { ...sc, rect: scope }, app.nav, { land: true, fir: false, gnd: true, labels: s.labels, landFill: "#1b1b1b", landStroke: "#3a3a3a", labelColor: "#cfcfcf" });
+  drawBase(ctx, { ...sc, rect: scope }, app.nav, { land: true, fir: false, gnd: true, labels: s.labels, landFill: theme.asde.land, landStroke: theme.asde.landStroke, labelColor: theme.asde.label });
   for (const a of app.nav.airports) {
     if (Math.hypot(a.x - view.cx, a.y - view.cy) > (view.range + 3) * STUDS_PER_NM) continue;
     const charted = !!(a.chart && a.chart.image.naturalWidth);
@@ -242,7 +215,7 @@ export function drawAsde(ctx, sc, app) {
 
   drawSide(ctx, sc, app, scope, apt);
   layoutButtons(sc, tbDefs(sc, app), r.x + 4, r.y + 3, Math.max(48, Math.min(80, (r.w - 8) / 12)), TB_H - 6);
-  drawButtons(ctx, sc, STYLE);
+  drawButtons(ctx, sc, keyStyle(STYLE.font, STYLE.lh));
 }
 
 function drawSide(ctx, sc, app, scope, apt) {

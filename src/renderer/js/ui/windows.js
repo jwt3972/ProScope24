@@ -1,5 +1,6 @@
 import { pad, utc, STUDS_PER_NM, dist } from "../core/util.js";
 import { Ifr } from "./ifr.js";
+import { theme } from "../core/theme.js";
 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -13,7 +14,7 @@ const WINDOWS = {
   arr: { title: "Arrival List", x: 250, y: -230, w: 470 },
   stn: { title: "Station List", x: -232, y: 110, w: 222 },
   atis: { title: "ATIS List", x: -232, y: 300, w: 222 },
-  ifr: { title: "IFR Clearance", x: -560, y: 100, w: 540, hidden: true },
+  ifr: { title: "IFR Clearance", x: -620, y: 100, w: 540, hidden: true },
   msg: { title: "System Log", x: -412, y: -160, w: 402, h: 110 },
 };
 
@@ -60,7 +61,7 @@ export class Windows {
       const oy = e.clientY - el.offsetTop;
       const move = (m) => {
         el.style.left = Math.max(0, Math.min(window.innerWidth - 60, m.clientX - ox)) + "px";
-        el.style.top = Math.max(28, Math.min(window.innerHeight - 24, m.clientY - oy)) + "px";
+        el.style.top = Math.max(theme.barH + 4, Math.min(window.innerHeight - 24, m.clientY - oy)) + "px";
       };
       const up = () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); this.save(); };
       window.addEventListener("mousemove", move);
@@ -77,6 +78,7 @@ export class Windows {
   toggle(id) {
     this.els[id].classList.toggle("hidden");
     if (id === "ifr" && this.visible("ifr")) this.ifr.update(true);
+    if (this.visible(id)) this.clamp(this.els[id]);
     this.save();
   }
 
@@ -85,9 +87,9 @@ export class Windows {
   clamp(el) {
     const x = parseFloat(el.style.left) || 0;
     const y = parseFloat(el.style.top) || 0;
-    const w = parseFloat(el.style.width) || 200;
-    el.style.left = Math.max(0, Math.min(window.innerWidth - Math.min(w, 120), x)) + "px";
-    el.style.top = Math.max(32, Math.min(window.innerHeight - 30, y)) + "px";
+    const w = el.offsetWidth || parseFloat(el.style.width) || 200;
+    el.style.left = Math.max(0, Math.min(window.innerWidth - w - 4, x)) + "px";
+    el.style.top = Math.max(theme.barH + 4, Math.min(window.innerHeight - 30, y)) + "px";
   }
 
   clampAll() {
