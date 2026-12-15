@@ -9,62 +9,72 @@
 <body>
   <canvas id="scope"></canvas>
   <div id="bar" class="hidden">
-    <span id="b-status" class="pill">INIT</span>
-    <span id="b-pos" class="cell w">----_---</span>
+    <span id="b-status" class="cell st"><i></i><b>INIT</b></span>
+    <span id="b-pos" class="cell pos">----_---</span>
     <span id="b-freq" class="cell">---.---</span>
-    <span class="sep"></span>
-    <button data-w="dep" class="mini">DEP<br>LST</button>
-    <button data-w="arr" class="mini">ARR<br>LST</button>
-    <button data-w="stn" class="mini">STN<br>LST</button>
-    <button data-w="atis" class="mini">ATIS<br>LST</button>
-    <button data-w="msg" class="mini">MSG<br>LOG</button>
-    <button id="b-help" class="mini">HLP<br>F1</button>
-    <span class="sep"></span>
-    <select id="b-view">
-      <option value="GND">GND  ASDE-X</option>
-      <option value="TWR">TWR  STARS+ASDE</option>
-      <option value="APP">APP  STARS</option>
-      <option value="CTR">CTR  ERAM</option>
-    </select>
-    <select id="b-apt"></select>
+    <span class="keys">
+      <button data-w="dep" class="k">DEP<br>LIST</button>
+      <button data-w="arr" class="k">ARR<br>LIST</button>
+      <button data-w="stn" class="k">STN<br>LIST</button>
+      <button data-w="atis" class="k">ATIS<br>LIST</button>
+      <button data-w="ifr" class="k">IFR<br>CLNC</button>
+      <button data-w="msg" class="k">SYS<br>LOG</button>
+      <button id="b-help" class="k">HELP<br>F1</button>
+    </span>
+    <label class="cell sel"><span>POS</span><select id="b-view">
+      <option value="GND">GND ASDE-X</option>
+      <option value="TWR">TWR TDW</option>
+      <option value="APP">APP STARS</option>
+      <option value="CTR">CTR ERAM</option>
+    </select></label>
+    <label class="cell sel"><span>FAC</span><select id="b-apt"></select></label>
     <span class="grow"></span>
+    <a id="b-dl" class="cell dl hidden" href="https://github.com/jwt3972/ProScope24/releases/latest" target="_blank" rel="noopener">DOWNLOAD APP</a>
     <span id="b-fpl" class="cell" title="Flight plans">FPL 0</span>
     <span id="b-trk" class="cell">0 TRK</span>
     <span id="b-srv" class="cell">MAIN</span>
-    <span id="b-clock" class="cell w">00:00:00Z</span>
+    <span id="b-clock" class="cell clock">00:00:00Z</span>
   </div>
   <div id="wins"></div>
 
-  <div id="setup" class="overlay">
-    <div class="card">
-      <h1>ATC24 PRO SCOPE</h1>
-      <p class="sub">STARS · ERAM · ASDE-X for ATC24 / PTFS</p>
-      <label>Position</label>
-      <div class="seg" id="pos">
-        <button data-v="GND">GROUND<small>ASDE-X</small></button>
-        <button data-v="TWR">TOWER<small>STARS TDW + ASDE-X</small></button>
-        <button data-v="APP">APPROACH<small>STARS</small></button>
-        <button data-v="CTR">CENTER<small>ERAM</small></button>
-      </div>
-      <label for="apt">Airport</label>
-      <select id="apt"></select>
-      <div class="row">
-        <div>
-          <label for="sector">Sector / TCP</label>
-          <input id="sector" maxlength="3" placeholder="A">
+  <div id="setup">
+    <form class="signon" id="signon" autocomplete="off">
+      <div class="so-head"><span>ATC24 PRO SCOPE</span><span>SIGN ON</span></div>
+      <div class="so-body">
+        <div class="so-row">
+          <span class="so-lbl">POSITION</span>
+          <div class="so-keys" id="pos">
+            <button type="button" data-v="GND"><b>GND</b>ASDE-X</button>
+            <button type="button" data-v="TWR"><b>TWR</b>TDW + ASDE-X</button>
+            <button type="button" data-v="APP"><b>APP</b>STARS</button>
+            <button type="button" data-v="CTR"><b>CTR</b>ERAM</button>
+          </div>
         </div>
-        <div>
-          <label for="server">Traffic</label>
-          <select id="server">
-            <option value="main">ATC24 live (main server)</option>
-            <option value="event">ATC24 live (event server)</option>
-            <option value="demo">Demo traffic (practice)</option>
-          </select>
+        <div class="so-row">
+          <label class="so-lbl" for="apt">FACILITY</label>
+          <select id="apt"></select>
+        </div>
+        <div class="so-row">
+          <label class="so-lbl" for="sector">SECTOR/TCP</label>
+          <input id="sector" maxlength="3" placeholder="A" class="short">
+        </div>
+        <div class="so-row">
+          <span class="so-lbl">DATA</span>
+          <div class="so-keys" id="srv">
+            <button type="button" data-v="main"><b>MAIN</b>24DATA LIVE</button>
+            <button type="button" data-v="event"><b>EVENT</b>24DATA LIVE</button>
+            <button type="button" data-v="demo"><b>DEMO</b>PRACTICE</button>
+          </div>
+          <input type="hidden" id="server" value="main">
         </div>
       </div>
-      <button id="go" class="go">OPEN SCOPE</button>
-      <p class="fine">Live data from the ATC24 24data API. Nav data from ptfst-db (CC BY-NC 4.0) by FormicAcid and awdev. Island, sector and airport ground maps adapted from Treelon/ptfs-charts (CC BY-SA 4.0) and its chart authors. Not affiliated with ATC24 or PTFS.</p>
-    </div>
+      <div class="so-foot">
+        <span class="so-note">ENTER TO SIGN ON</span>
+        <a id="so-dl" class="so-dl hidden" href="https://github.com/jwt3972/ProScope24/releases/latest" target="_blank" rel="noopener">DOWNLOAD WINDOWS APP</a>
+        <button id="go" type="submit">SIGN ON</button>
+      </div>
+    </form>
+    <p class="so-fine">Data: ATC24 24data API. Nav data: ptfst-db (CC BY-NC 4.0), FormicAcid and awdev. Maps: Treelon/ptfs-charts (CC BY-SA 4.0). Not affiliated with ATC24 or PTFS.</p>
   </div>
 
   <div id="qa" class="hidden">
@@ -88,7 +98,7 @@
     <datalist id="fixlist"></datalist>
   </div>
 
-  <div id="help" class="overlay hidden"><pre id="help-text"></pre></div>
+  <div id="help" class="hidden"><pre id="help-text"></pre></div>
 
   <script type="module" src="js/app.js"></script>
 </body>

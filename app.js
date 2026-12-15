@@ -1,5 +1,5 @@
 import { View, beep, STUDS_PER_NM } from "./core/util.js";
-import { loadNav } from "./core/nav.js";
+import { loadNav, applyAlign, saveAlign } from "./core/nav.js";
 import { TrackStore } from "./core/tracks.js";
 import { Sim } from "./core/sim.js";
 import { drawStars, STARS_DEFAULTS, starsHelp } from "./scopes/stars.js";
@@ -7,6 +7,7 @@ import { drawEram, ERAM_DEFAULTS, eramHelp } from "./scopes/eram.js";
 import { drawAsde, ASDE_DEFAULTS, asdeHelp } from "./scopes/asde.js";
 import { execute, flightPlan } from "./core/commands.js";
 import { Windows } from "./ui/windows.js";
+import { drawBase } from "./scopes/maps.js";
 import { webFeed } from "./core/webfeed.js";
 
 const TOP = 28;
@@ -40,7 +41,7 @@ const app = {
         "DISPLAY COMMANDS (type + Enter)",
         "RNG 10 · RR 2 · HIST 5 · PTL 1 · LDR 3 · CA 1.5 · ROT 250 (ASDE)",
         "MAP APT|RWY|FAC|FIX|SID|LBL · CTR KENED · FIND DAL123",
-        "POS GND|TWR|APP|CTR · APT IRFD · HELP",
+        "POS GND|TWR|APP|CTR · APT IRFD · WINRESET (move list windows back) · HELP",
         "",
         "KEYS: Esc clear · F1 help · Ctrl+1..4 switch position · F11 fullscreen",
         "Mouse: wheel range · wheel/left/right-click buttons to adjust",
@@ -160,6 +161,11 @@ canvas.addEventListener("mousedown", (e) => {
     sc.placing = null;
     return;
   }
+  if (sc.kind === "asde" && sc.align && app.focusApt()) {
+    const apt = app.focusApt();
+    drag = { mode: "align", sc, apt, x: e.clientX, y: e.clientY, w0: world, dx0: apt.align.dx, dy0: apt.align.dy, moved: false };
+    return;
+  }
   drag = { mode: t ? "click" : "measure", sc, t, x: e.clientX, y: e.clientY, moved: false, pin: e.shiftKey };
   sc.rblDraft = null;
   drag.start = t ? { a: { x: t.x, y: t.y }, ta: t.key } : { a: world };
@@ -178,6 +184,13 @@ window.addEventListener("mousemove", (e) => {
     sc.view.cy = drag.cy - (p1.y - p0.y);
     return;
   }
+  if (drag.mode === "align") {
+    const w1 = sc.view.toWorld(e.clientX, e.clientY, r);
+    drag.apt.align.dx = drag.dx0 + (w1.x - drag.w0.x);
+    drag.apt.align.dy = drag.dy0 + (w1.y - drag.w0.y);
+    applyAlign(drag.apt);
+    return;
+  }
   if (drag.mode === "click") drag.mode = "measure";
   const t = targetAt(sc, e.clientX, e.clientY);
   sc.rblDraft = { ...drag.start, b: t && t.key !== drag.start.ta ? { x: t.x, y: t.y } : sc.view.toWorld(e.clientX, e.clientY, r), tb: t && t.key !== drag.start.ta ? t.key : undefined };
@@ -185,6 +198,7 @@ window.addEventListener("mousemove", (e) => {
 window.addEventListener("mouseup", (e) => {
   if (!drag) return;
   const { sc } = drag;
+  if (drag.mode === "align") saveAlign(drag.apt);
   if (drag.mode === "pan") {
     if (!drag.moved && drag.clearOnClick) sc.rbls = [];
   } else if (drag.mode === "measure") {
@@ -230,7 +244,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Backspace") { app.preview = app.preview.slice(0, -1); e.preventDefault(); return; }
   if (e.key.length === 1 && app.preview.length < 40) { app.preview += e.key.toUpperCase(); e.preventDefault(); }
 });
-window.addEventListener("resize", () => app.layout());
+window.addEventListener("resize", () => { app.layout(); app.wins?.clampAll(); });
 
 let qaTrack = null;
 function openQa(t, x, y) {
@@ -313,7 +327,23 @@ function maybeAlarm() {
   if (n) { lastCa = now; beep(950, 140); setTimeout(() => beep(700, 140), 180); }
 }
 
+function collectAlignPoints() {
+  app.alignPts = app.alignPts || new Map();
+  for (const t of app.store.tracks.values()) {
+    if (!t.onGround || t.coast || t.gs < 45) continue;
+    const { apt, d } = app.nav.nearestAirport(t);
+    if (!apt?.base || d > 3 * 3307) continue;
+    const list = app.alignPts.get(apt.icao) || [];
+    const last = list[list.length - 1];
+    if (last && Math.hypot(last.x - t.x, last.y - t.y) < 40) continue;
+    list.push({ x: t.x, y: t.y });
+    if (list.length > 800) list.shift();
+    app.alignPts.set(apt.icao, list);
+  }
+}
+
 function startFeed() {
+  setInterval(collectAlignPoints, 1000);
   const feed = window.feed || webFeed();
   app.web = !window.feed;
   if (app.server === "demo") {
@@ -346,6 +376,7 @@ function startFeed() {
 
 function setupBar() {
   $("bar").classList.remove("hidden");
+  if (!window.feed) $("b-dl").classList.remove("hidden");
   const aptSel = $("b-apt");
   for (const a of [...app.nav.airports].sort((x, y) => x.icao.localeCompare(y.icao))) {
     const o = document.createElement("option");
@@ -368,8 +399,8 @@ function paintBar() {
   const u = new Date();
   $("b-clock").textContent = `${String(u.getUTCHours()).padStart(2, "0")}:${String(u.getUTCMinutes()).padStart(2, "0")}:${String(u.getUTCSeconds()).padStart(2, "0")}Z`;
   const st = $("b-status");
-  st.textContent = app.feedState;
-  st.className = "pill " + (/LIVE|DEMO/.test(app.feedState) ? "live" : /LOST|RECONNECT/.test(app.feedState) ? "bad" : "");
+  st.querySelector("b").textContent = app.feedState;
+  st.className = "cell st " + (/LIVE|DEMO/.test(app.feedState) ? "ok" : /LOST|RECONNECT/.test(app.feedState) ? "bad" : "warn");
   const apt = app.focusApt();
   const pos = app.position === "APP" ? "APP" : app.position === "CTR" ? "CTR" : app.position;
   $("b-pos").textContent = `${app.focus || "----"}_${pos}`;
@@ -385,13 +416,23 @@ function paintBar() {
   for (const b of document.querySelectorAll("#bar button[data-w]")) b.classList.toggle("on", app.wins.visible(b.dataset.w));
 }
 
+let started = false;
+
+function drawBackdrop() {
+  app.layout();
+  ctx.fillStyle = "#0d0e0f";
+  ctx.fillRect(0, 0, app.w, app.h);
+  const sc = { view: new View(-1500, 0, 15.5), rect: { x: 0, y: 0, w: app.w, h: app.h } };
+  drawBase(ctx, sc, app.nav, { land: true, fir: true, gnd: false, landFill: "#18191b", landStroke: "#34383c", firColor: "#2c3034" });
+}
+
 function setupScreen() {
   const saved = LS.get("setup", {});
   const sel = $("apt");
   for (const a of [...app.nav.airports].sort((x, y) => x.name.localeCompare(y.name))) {
     const o = document.createElement("option");
     o.value = a.icao;
-    o.textContent = `${a.icao}  ${a.name}`;
+    o.textContent = `${a.icao}  ${a.name.toUpperCase()}`;
     sel.appendChild(o);
   }
   sel.value = saved.apt && app.nav.aptMap.has(saved.apt) ? saved.apt : "IRFD";
@@ -402,9 +443,18 @@ function setupScreen() {
   const paint = () => segs.forEach((b) => b.classList.toggle("on", b.dataset.v === pos));
   segs.forEach((b) => (b.onclick = () => { pos = b.dataset.v; paint(); }));
   paint();
+  const srvKeys = [...document.querySelectorAll("#srv button")];
+  const paintSrv = () => srvKeys.forEach((b) => b.classList.toggle("on", b.dataset.v === $("server").value));
+  srvKeys.forEach((b) => (b.onclick = () => { $("server").value = b.dataset.v; paintSrv(); }));
+  paintSrv();
+  if (!window.feed) $("so-dl").classList.remove("hidden");
+  drawBackdrop();
+  window.addEventListener("resize", () => { if (!started) drawBackdrop(); });
   const list = $("fixlist");
   for (const f of app.nav.fixes) { const o = document.createElement("option"); o.value = f.id; list.appendChild(o); }
-  $("go").onclick = () => {
+  $("signon").onsubmit = (e) => {
+    e.preventDefault();
+    started = true;
     app.focus = sel.value;
     app.position = pos;
     app.server = $("server").value;

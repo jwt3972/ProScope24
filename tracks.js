@@ -42,6 +42,33 @@ export class TrackStore {
     return "0000";
   }
 
+  randomCode(exclude) {
+    const used = new Set(this.codes);
+    for (const p of this.plans.values()) if (p.code) used.add(p.code);
+    for (let i = 0; i < 500; i++) {
+      const s = [1 + Math.floor(Math.random() * 6), ...Array.from({ length: 3 }, () => Math.floor(Math.random() * 8))].join("");
+      if (s.endsWith("00") || s === exclude || used.has(s) || ["1200", "2000", "7000"].includes(s)) continue;
+      return s;
+    }
+    return this.allocCode();
+  }
+
+  clearance(plan, data) {
+    if (plan.code && plan.code !== data.code) this.codes.delete(plan.code);
+    Object.assign(plan, data, { cleared: Date.now() });
+    this.codes.add(data.code);
+    for (const t of this.tracks.values()) {
+      if (t.fp !== plan) continue;
+      if (t.code && t.code !== data.code) this.codes.delete(t.code);
+      t.code = data.code;
+      t.sid = data.sid && data.sid !== "VECTORS" ? data.sid : t.sid;
+      t.rwy = data.rwy || t.rwy;
+      t.del = true;
+      const ft = parseInt(String(data.init).replace(/\D/g, ""), 10);
+      if (ft) t.assignedAlt = /^FL/i.test(String(data.init).trim()) ? ft * 100 : ft;
+    }
+  }
+
   ingestPlan(p, bulk = false) {
     if (!p || typeof p !== "object") return;
     const key = p.realcallsign || p.callsign || p.robloxName;
@@ -61,6 +88,8 @@ export class TrackStore {
     };
     const prev = this.plans.get(key);
     if (bulk && prev && prev.at >= plan.at && prev.acid === plan.acid && prev.arr === plan.arr) return;
+    const keep = p._clr || (prev && prev.cleared && prev.arr === plan.arr ? prev : null);
+    if (keep) for (const k of ["code", "cleared", "sid", "rwy", "init"]) if (keep[k] != null) plan[k] = keep[k];
     this.plans.set(key, plan);
     const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     const keys = new Set([norm(plan.callsign), norm(p.realcallsign)].filter(Boolean));
@@ -70,7 +99,7 @@ export class TrackStore {
 
   savePlans() {
     const cut = Date.now() - 3 * 3600e3;
-    const list = [...this.plans.values()].filter((p) => p.at > cut).map((p) => ({ ...p.raw, filedAt: p.at }));
+    const list = [...this.plans.values()].filter((p) => p.at > cut).map((p) => ({ ...p.raw, filedAt: p.at, _clr: p.cleared ? { code: p.code, cleared: p.cleared, sid: p.sid, rwy: p.rwy, init: p.init } : undefined }));
     try { localStorage.setItem("plans.cache", JSON.stringify(list.slice(-400))); } catch {}
   }
 
@@ -85,7 +114,11 @@ export class TrackStore {
 
   attachPlan(t, plan) {
     t.fp = plan;
-    if (!t.code) t.code = this.allocCode();
+    if (plan.code) {
+      if (t.code && t.code !== plan.code) this.codes.delete(t.code);
+      t.code = plan.code;
+      if (plan.cleared) { t.del = true; t.sid = t.sid || (plan.sid !== "VECTORS" ? plan.sid : ""); t.rwy = t.rwy || plan.rwy; }
+    } else if (!t.code) t.code = this.allocCode();
   }
 
   ingest(dict, now = Date.now()) {
