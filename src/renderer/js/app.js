@@ -9,6 +9,19 @@ import { execute, flightPlan } from "./core/commands.js";
 import { Windows } from "./ui/windows.js";
 import { drawBase } from "./scopes/maps.js";
 import { THEMES, theme, setTheme, savedTheme } from "./core/theme.js";
+import { ASSET_BASE } from "./core/util.js";
+
+(() => {
+  const faces = [["Plex Mono", "plex-mono", [400, 500, 600]], ["Inter", "inter", [400, 500, 600, 700]]];
+  const css = faces.flatMap(([fam, file, ws]) => ws.map((w) => {
+    const local = `fonts/${file}-${w}.woff2`;
+    const src = ASSET_BASE ? `url("${ASSET_BASE}${local}") format("woff2"), url("${local}") format("woff2")` : `url("${local}") format("woff2")`;
+    return `@font-face { font-family: "${fam}"; src: ${src}; font-weight: ${w}; font-display: swap; }`;
+  })).join("\n");
+  const el = document.createElement("style");
+  el.textContent = css;
+  document.head.appendChild(el);
+})();
 import { webFeed } from "./core/webfeed.js";
 
 

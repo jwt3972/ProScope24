@@ -1,4 +1,5 @@
 const http = require("http");
+const zlib = require("zlib");
 const fs = require("fs");
 const path = require("path");
 const WebSocket = require("ws");
@@ -11,6 +12,9 @@ const ROOT = path.join(__dirname, "..", "src", "renderer");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const PLAN_TTL = 3 * 3600e3;
 const UA = "ATC24ProScope-Web/1.0";
+const ACFT_EVERY_MS = Number(process.env.ACFT_EVERY_MS) || 3000;
+const MAX_CLIENTS = Number(process.env.MAX_CLIENTS) || 4000;
+const MAX_BUFFER = 512 * 1024;
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -71,12 +75,58 @@ function loadPlans() {
   } catch {}
 }
 
+const frame = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+
+function write(c, msg) {
+  if (c.res.writableLength > MAX_BUFFER) {
+    clients.delete(c);
+    c.res.destroy();
+    return;
+  }
+  c.res.write(msg);
+}
+
 function send(res, event, data) {
-  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  res.write(frame(event, data));
 }
 
 function broadcast(event, data, srv = null) {
-  for (const c of clients) if (!srv || c.srv === srv) send(c.res, event, data);
+  const msg = frame(event, data);
+  for (const c of [...clients]) if (!srv || c.srv === srv) write(c, msg);
+}
+
+const ids = { main: new Map(), event: new Map() };
+const nextId = { main: 1, event: 1 };
+
+function pack(srv, d) {
+  const a = [];
+  const meta = {};
+  let w = "";
+  const map = ids[srv];
+  for (const [k, v] of Object.entries(d || {})) {
+    if (!v || !v.position) continue;
+    if (v.wind && !w) w = v.wind;
+    let m = map.get(k);
+    const type = v.aircraftType || "";
+    const pilot = v.playerName || "";
+    if (!m || m.type !== type || m.pilot !== pilot) {
+      m = { id: m ? m.id : nextId[srv]++, type, pilot };
+      map.set(k, m);
+      meta[m.id] = [k, type, pilot];
+    }
+    m.seen = Date.now();
+    a.push([m.id, Math.round(v.position.x), Math.round(v.position.y), Math.round(v.heading || 0), Math.round(v.altitude || 0),
+      Math.round(v.groundSpeed ?? v.speed ?? 0), (v.isOnGround ? 1 : 0) | (v.isEmergencyOccuring ? 2 : 0) | (v.isOnGround === undefined ? 4 : 0)]);
+  }
+  const cut = Date.now() - 10 * 60e3;
+  for (const [k, m] of map) if (m.seen < cut) map.delete(k);
+  return { a, w, meta };
+}
+
+function fullMeta(srv) {
+  const out = {};
+  for (const [k, m] of ids[srv]) out[m.id] = [k, m.type, m.pilot];
+  return out;
 }
 
 function feedState(srv) {
@@ -88,7 +138,19 @@ function feedState(srv) {
 function onAcft(srv, d) {
   state[srv].acft = d;
   state[srv].acftAt = Date.now();
-  broadcast("acft", d, srv);
+  state[srv].dirty = true;
+}
+
+function flushAcft() {
+  for (const srv of ["main", "event"]) {
+    const st = state[srv];
+    if (!st.dirty) continue;
+    st.dirty = false;
+    const { a, w, meta } = pack(srv, st.acft);
+    st.packed = { a, w };
+    if (Object.keys(meta).length) broadcast("meta", meta, srv);
+    broadcast("acftc", st.packed, srv);
+  }
 }
 
 function onPlan(srv, d) {
@@ -170,6 +232,11 @@ async function pollRelay() {
 
 function stream(req, res, url) {
   const srv = url.searchParams.get("server") === "event" ? "event" : "main";
+  if (clients.size >= MAX_CLIENTS) {
+    res.writeHead(503, { "Retry-After": "30", "Content-Type": "text/plain" });
+    return res.end("busy");
+  }
+  req.socket.setNoDelay(true);
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache, no-transform",
@@ -183,25 +250,53 @@ function stream(req, res, url) {
   send(res, "plans", [...state[srv].plans.values()]);
   if (state.controllers.length) send(res, "controllers", state.controllers);
   if (state.atis.size) send(res, "atis", [...state.atis.values()]);
-  if (state[srv].acft) send(res, "acft", state[srv].acft);
+  if (state[srv].packed) {
+    send(res, "meta", fullMeta(srv));
+    send(res, "acftc", state[srv].packed);
+  }
   send(res, "fplstatus", srv === "main" ? { ...state.relay, recorded: state.main.plans.size } : { relay: "none", recorded: state.event.plans.size });
   req.on("close", () => clients.delete(c));
 }
 
+const fileCache = new Map();
+const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".txt"]);
+
+function loadFile(file, st) {
+  const key = `${st.mtimeMs}-${st.size}`;
+  const hit = fileCache.get(file);
+  if (hit && hit.key === key) return hit;
+  const raw = fs.readFileSync(file);
+  const ext = path.extname(file).toLowerCase();
+  const entry = { key, raw, gz: COMPRESSIBLE.has(ext) ? zlib.gzipSync(raw, { level: 9 }) : null, etag: `"${key}"`, ext };
+  fileCache.set(file, entry);
+  return entry;
+}
+
 function serveStatic(req, res, url) {
-  let rel = decodeURIComponent(url.pathname);
+  let rel;
+  try { rel = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end(); }
   if (rel === "/" || rel === "") rel = "/index.html";
   const file = path.normalize(path.join(ROOT, rel));
   if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end(); }
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("Not found"); }
-    const ext = path.extname(file).toLowerCase();
-    res.writeHead(200, {
-      "Content-Type": MIME[ext] || "application/octet-stream",
-      "Cache-Control": ext === ".webp" || rel.includes("/data/") ? "public, max-age=86400" : "no-cache",
+    let f;
+    try { f = loadFile(file, st); } catch { res.writeHead(500); return res.end(); }
+    const longCache = f.ext === ".webp" || f.ext === ".woff2" || f.ext === ".png" || rel.includes("/data/");
+    const headers = {
+      "Content-Type": MIME[f.ext] || "application/octet-stream",
+      "Cache-Control": longCache ? "public, max-age=604800" : "no-cache",
+      ETag: f.etag,
       "X-Content-Type-Options": "nosniff",
-    });
-    fs.createReadStream(file).pipe(res);
+      Vary: "Accept-Encoding",
+    };
+    if (req.headers["if-none-match"] === f.etag) { res.writeHead(304, headers); return res.end(); }
+    const gz = f.gz && /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+    const body = gz ? f.gz : f.raw;
+    if (gz) headers["Content-Encoding"] = "gzip";
+    headers["Content-Length"] = body.length;
+    res.writeHead(200, headers);
+    res.end(req.method === "HEAD" ? undefined : body);
   });
 }
 
@@ -221,11 +316,10 @@ const server = http.createServer((req, res) => {
 });
 
 setInterval(() => {
-  for (const c of clients) {
-    c.res.write(": ping\n\n");
-    send(c.res, "status", { state: feedState(c.srv), server: c.srv });
-  }
+  const msg = { main: frame("status", { state: feedState("main"), server: "main" }), event: frame("status", { state: feedState("event"), server: "event" }) };
+  for (const c of [...clients]) write(c, msg[c.srv]);
 }, 5000);
+setInterval(flushAcft, ACFT_EVERY_MS);
 
 loadPlans();
 connect();

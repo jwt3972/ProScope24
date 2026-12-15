@@ -1,4 +1,4 @@
-import { STUDS_PER_NM, dirVec, rwyHeading, bearing, dist } from "./util.js";
+import { STUDS_PER_NM, dirVec, rwyHeading, bearing, dist, ASSET_BASE } from "./util.js";
 import raw from "../../data/navdata.js";
 import ground from "../../data/grounddata.js";
 import mapdata from "../../data/mapdata.js";
@@ -50,6 +50,17 @@ function alignFn(apt) {
     const vy = y - apt.y;
     return [apt.x + vx * c - vy * s + dx, apt.y + vx * s + vy * c + dy];
   };
+}
+
+export function chartImage(c) {
+  if (!c.image) {
+    const img = new Image();
+    img.decoding = "async";
+    if (ASSET_BASE) img.onerror = () => { img.onerror = null; img.src = c.img; };
+    img.src = ASSET_BASE + c.img;
+    c.image = img;
+  }
+  return c.image;
 }
 
 export function applyAlign(apt) {
@@ -137,16 +148,12 @@ export async function loadNav() {
   } catch {}
   const fixes = raw.fixes.filter((f) => Number.isFinite(f.x) && Number.isFinite(f.y));
   const fixMap = new Map(fixes.map((f) => [f.id.toUpperCase(), f]));
-  const images = new Map();
   const airports = raw.airports.map((a) => {
     const apt = { ...a, ...(overrides[a.icao] || {}) };
     const g = ground[a.icao];
     if (g) {
-      const img = new Image();
-      img.src = g.img;
-      images.set(a.icao, img);
       apt.base = { o: g.o, ux: g.ux, uy: g.uy, labels: g.labels, rwys: g.rwys };
-      apt.chart = { img: g.img, w: g.w, h: g.h, image: img };
+      apt.chart = { img: g.img, w: g.w, h: g.h, image: null };
     }
     apt.align = aligns[a.icao] || { dx: 0, dy: 0, rot: 0, scale: 1 };
     applyAlign(apt);

@@ -1,3 +1,4 @@
+import { chartImage } from "../core/nav.js";
 import { STUDS_PER_NM, dirVec, bearing, nm, fmtHdg } from "../core/util.js";
 
 export const alpha = (rgb, pct) => `rgba(${rgb},${Math.max(0, Math.min(1, pct / 100)).toFixed(3)})`;
@@ -27,7 +28,7 @@ export function drawBase(ctx, sc, nav, o) {
   if (o.gnd) {
     for (const a of nav.airports) {
       const c = a.chart;
-      if (!c || !c.image.complete || !c.image.naturalWidth) continue;
+      if (!c) continue;
       const p0 = view.toScreen({ x: c.o[0], y: c.o[1] }, r);
       const px = view.toScreen({ x: c.ux[0], y: c.ux[1] }, r);
       const py = view.toScreen({ x: c.uy[0], y: c.uy[1] }, r);
@@ -38,11 +39,13 @@ export function drawBase(ctx, sc, nav, o) {
       const minY = Math.min(p0.y, px.y, py.y, px.y + py.y - p0.y);
       const maxY = Math.max(p0.y, px.y, py.y, px.y + py.y - p0.y);
       if (maxX < r.x || minX > r.x + r.w || maxY < r.y || minY > r.y + r.h) continue;
+      const im = chartImage(c);
+      if (!im.complete || !im.naturalWidth) continue;
       ctx.save();
       ctx.globalAlpha = o.gndAlpha ?? 1;
       ctx.transform((px.x - p0.x) / c.w, (px.y - p0.y) / c.w, (py.x - p0.x) / c.h, (py.y - p0.y) / c.h, p0.x, p0.y);
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(c.image, 0, 0);
+      ctx.drawImage(im, 0, 0);
       ctx.restore();
       if (o.labels && wpx > 700) {
         ctx.fillStyle = o.labelColor || "#d6d6d6";

@@ -1,4 +1,7 @@
 export const STUDS_PER_NM = 3307.14286;
+export const ASSET_BASE = typeof window !== "undefined" && !window.feed && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  ? "https://cdn.jsdelivr.net/gh/jwt3972/ProScope24@main/src/renderer/"
+  : "";
 export const GAME_KT_TO_STUDS_S = 0.5442765;
 export const D2R = Math.PI / 180;
 

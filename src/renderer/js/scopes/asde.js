@@ -114,7 +114,7 @@ export function drawAsde(ctx, sc, app) {
   drawBase(ctx, { ...sc, rect: scope }, app.nav, { land: true, fir: false, gnd: true, labels: s.labels, landFill: theme.asde.land, landStroke: theme.asde.landStroke, labelColor: theme.asde.label });
   for (const a of app.nav.airports) {
     if (Math.hypot(a.x - view.cx, a.y - view.cy) > (view.range + 3) * STUDS_PER_NM) continue;
-    const charted = !!(a.chart && a.chart.image.naturalWidth);
+    const charted = !!(a.chart && a.chart.image && a.chart.image.naturalWidth);
     for (const rw of a.rwys) {
       const [i1, i2] = rw.ids;
       const p1 = view.toScreen(rw.thr[i1], scope);
