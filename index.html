@@ -13,23 +13,24 @@
     <span id="b-pos" class="cell pos">----_---</span>
     <span id="b-freq" class="cell">---.---</span>
     <span class="keys">
-      <button data-w="dep" class="k">DEP<br>LIST</button>
-      <button data-w="arr" class="k">ARR<br>LIST</button>
-      <button data-w="stn" class="k">STN<br>LIST</button>
-      <button data-w="atis" class="k">ATIS<br>LIST</button>
-      <button data-w="ifr" class="k">IFR<br>CLNC</button>
-      <button data-w="msg" class="k">SYS<br>LOG</button>
-      <button id="b-help" class="k">HELP<br>F1</button>
+      <button data-w="dep" class="k"><span class="lc">DEP<br>LIST</span><span class="lm">Departures</span></button>
+      <button data-w="arr" class="k"><span class="lc">ARR<br>LIST</span><span class="lm">Arrivals</span></button>
+      <button data-w="stn" class="k"><span class="lc">STN<br>LIST</span><span class="lm">Stations</span></button>
+      <button data-w="atis" class="k"><span class="lc">ATIS<br>LIST</span><span class="lm">ATIS</span></button>
+      <button data-w="ifr" class="k"><span class="lc">IFR<br>CLNC</span><span class="lm">IFR</span></button>
+      <button data-w="msg" class="k"><span class="lc">SYS<br>LOG</span><span class="lm">Log</span></button>
+      <button id="b-help" class="k"><span class="lc">HELP<br>F1</span><span class="lm">Help</span></button>
     </span>
-    <label class="cell sel"><span>POS</span><select id="b-view">
+    <label class="cell sel"><span><i class="lc">POS</i><i class="lm">Position</i></span><select id="b-view">
       <option value="GND">GND ASDE-X</option>
       <option value="TWR">TWR TDW</option>
       <option value="APP">APP STARS</option>
       <option value="CTR">CTR ERAM</option>
     </select></label>
-    <label class="cell sel"><span>FAC</span><select id="b-apt"></select></label>
+    <label class="cell sel"><span><i class="lc">FAC</i><i class="lm">Airport</i></span><select id="b-apt"></select></label>
+    <label class="cell sel"><span><i class="lc">THEME</i><i class="lm">Theme</i></span><select id="b-theme"></select></label>
     <span class="grow"></span>
-    <a id="b-dl" class="cell dl hidden" href="https://github.com/jwt3972/ProScope24/releases/latest" target="_blank" rel="noopener">DOWNLOAD APP</a>
+    <a id="b-dl" class="cell dl hidden" href="https://github.com/jwt3972/ProScope24/releases/latest" target="_blank" rel="noopener"><span class="lc">DOWNLOAD APP</span><span class="lm">Download app</span></a>
     <span id="b-fpl" class="cell" title="Flight plans">FPL 0</span>
     <span id="b-trk" class="cell">0 TRK</span>
     <span id="b-srv" class="cell">MAIN</span>

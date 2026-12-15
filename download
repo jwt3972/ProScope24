@@ -1,0 +1,8 @@
+node_modules/
+dist/
+tools/maps/.work/
+__pycache__/
+*.log
+.DS_Store
+Thumbs.db
+server/data/

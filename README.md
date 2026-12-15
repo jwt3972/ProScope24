@@ -16,6 +16,8 @@ Real-world style radar scopes for **ATC24 / PTFS**, as a Windows desktop app and
 - Flight plan callsigns and altitude on every data block (`BAW1020 072↑080`)
 - Islands, sector boundaries and airport ground maps (runways, taxiways, stands)
 - Departure List, Arrival List, Station List, ATIS List and message log windows
+- Themes (THEME in the top bar): Modern, a roomy beginner-friendly layout, plus Classic, FAA Classic,
+  TopSky, iTEC Night and CRT Amber for the dense real-radar look
 - IFR Clearance generator: picks the departure runway from ATIS, suggests a SID toward the destination,
   assigns a squawk and copies a ready-to-send clearance
 - Heading line: left-drag anywhere for headings at both ends and distance in NM
@@ -73,7 +75,6 @@ For 24/7 recording use a paid plan or any always-on Node host (Railway, Fly.io, 
 | F1 | Full command list for the current scope |
 | Ctrl + 1 / 2 / 3 / 4 | Switch to GND / TWR / APP / CTR |
 | F11 | Fullscreen |
-| ALIGN (ground scope) | Line the airport map up with live traffic: drag, rotate, resize, or AUTO from takeoff/landing rolls |
 | `WINRESET` + Enter | Move all list windows back to their default spots |
 
 ## Build from source

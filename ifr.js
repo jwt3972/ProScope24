@@ -96,6 +96,7 @@ export class Ifr {
     this.sel = plan;
     this.update(true);
     const apt = nav.aptMap.get(plan.dep);
+    requestAnimationFrame(() => this.app.wins.clamp(this.body.closest(".win")));
     const cfg = { init: "3000FT", freq: "", style: "full", info: true, exp: "2", ...LS.get(`ifr.cfg.${plan.dep}`, {}) };
     const rwy = plan.rwy || (apt ? this.depRunway(apt) : "");
     const sid = plan.sid || (apt ? this.bestSid(apt, rwy, plan.arr) : "VECTORS");

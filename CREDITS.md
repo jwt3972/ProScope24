@@ -17,6 +17,7 @@
   These adapted map files are shared under the same **CC BY-SA 4.0** license.
 
 ## Software
+- [Inter](https://rsms.me/inter/) font, SIL Open Font License 1.1 (`src/renderer/fonts/OFL-Inter.txt`).
 - [IBM Plex Mono](https://github.com/IBM/plex) font, SIL Open Font License 1.1 (`src/renderer/fonts/OFL.txt`).
 - [Node.js](https://nodejs.org) for the website server.
 - [Electron](https://www.electronjs.org) and [ws](https://github.com/websockets/ws) (MIT).

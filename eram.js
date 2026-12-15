@@ -1,4 +1,5 @@
 import { LEADER_DIRS, GAME_KT_TO_STUDS_S, dirVec, drawBlock, pad, utc, clamp } from "../core/util.js";
+import { theme, onTheme, keyStyle } from "../core/theme.js";
 import { alpha, drawBase, drawMaps, drawRings, drawRbls, drawButtons, layoutButtons } from "./maps.js";
 
 export const ERAM_DEFAULTS = {
@@ -7,9 +8,10 @@ export const ERAM_DEFAULTS = {
   brite: { tb: 100, fdb: 100, ldb: 80, map: 45, hst: 60 },
 };
 
-const FDB = "238,238,170";
-const LDB = "200,200,150";
-const MAP = "150,150,150";
+let FDB = "238,238,170";
+let LDB = "200,200,150";
+let MAP = "150,150,150";
+onTheme((t) => { FDB = t.eram.fdb; LDB = t.eram.ldb; MAP = t.eram.map; });
 const RED = "255,60,60";
 const YEL = "255,255,0";
 const FONT_PX = [10, 11, 12, 14, 16];
@@ -77,13 +79,13 @@ export function drawEram(ctx, sc, app) {
   const vsc = { ...sc, rect: scope };
 
   ctx.save();
-  ctx.fillStyle = "#101010";
+  ctx.fillStyle = theme.bg;
   ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.beginPath();
   ctx.rect(scope.x, scope.y, scope.w, scope.h);
   ctx.clip();
 
-  drawBase(ctx, vsc, nav, { land: s.maps.land, fir: s.maps.fir, gnd: s.maps.gnd, labels: true, landFill: "#222222", landStroke: alpha("150,150,150", s.brite.map * 1.4), firColor: alpha("235,235,235", Math.min(100, s.brite.map * 2)), gndAlpha: Math.min(1, s.brite.map / 45) });
+  drawBase(ctx, vsc, nav, { land: s.maps.land, fir: s.maps.fir, gnd: s.maps.gnd, labels: true, landFill: theme.land, landStroke: alpha(theme.landStroke, s.brite.map * 1.4), firColor: alpha(theme.fir, Math.min(100, s.brite.map * 2)), gndAlpha: Math.min(1, s.brite.map / 45) });
   drawRings(ctx, vsc, { x: sc.view.cx, y: sc.view.cy }, s.rr, alpha(MAP, 30));
   drawMaps(ctx, vsc, nav, MAP, s.brite.map, `${(FONT_PX[s.font] || 12) - 1}px Consolas, monospace`, app.focus);
 
@@ -171,7 +173,7 @@ export function drawEram(ctx, sc, app) {
   const bw = Math.max(44, Math.min(78, (r.w - 8) / total - 2));
   layoutButtons(sc, defs, r.x + 4, r.y + 3, bw, TB_H - 6);
   ctx.globalAlpha = s.brite.tb / 100;
-  drawButtons(ctx, sc, STYLE);
+  drawButtons(ctx, sc, keyStyle(STYLE.font, STYLE.lh));
   ctx.globalAlpha = 1;
 }
 

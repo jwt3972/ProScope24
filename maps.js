@@ -244,9 +244,16 @@ export function drawButtons(ctx, sc, style) {
   ctx.textAlign = "center";
   for (const b of sc.buttons) {
     ctx.fillStyle = b.active ? style.activeBg : style.bg;
-    ctx.fillRect(b.x, b.y, b.w, b.h);
     ctx.strokeStyle = b.active ? style.activeBorder : style.border;
-    ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    if (style.radius) {
+      ctx.beginPath();
+      ctx.roundRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, style.radius);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    }
     ctx.fillStyle = b.active ? style.activeText : style.text;
     const lines = b.label.split("\n");
     const lh = style.lh;

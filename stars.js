@@ -1,4 +1,5 @@
 import { LEADER_DIRS, GAME_KT_TO_STUDS_S, dirVec, drawBlock, pad, utc, clamp } from "../core/util.js";
+import { theme, onTheme, keyStyle } from "../core/theme.js";
 import { alpha, drawBase, drawMaps, drawRings, drawRbls, drawButtons, layoutButtons } from "./maps.js";
 
 export const STARS_DEFAULTS = {
@@ -8,8 +9,11 @@ export const STARS_DEFAULTS = {
 };
 
 const HIST = ["30,80,255", "30,70,230", "30,60,200", "30,50,170", "25,40,140", "20,30,110", "15,25,90", "10,20,70", "10,15,60", "10,10,50"];
-const WHITE = "255,255,255";
-const GREEN = "0,255,0";
+let WHITE = "255,255,255";
+let GREEN = "0,255,0";
+let MAPC = "255,255,255";
+let LISTC = "0,255,0";
+onTheme((t) => { WHITE = t.stars.owned; GREEN = t.stars.other; MAPC = t.stars.map; LISTC = t.stars.list; });
 const RED = "255,40,40";
 const YELLOW = "255,255,0";
 const CHAR_PX = [10, 12, 13, 15, 17, 19];
@@ -79,15 +83,15 @@ export function drawStars(ctx, sc, app) {
   const vsc = { ...sc, rect: scope };
 
   ctx.save();
-  ctx.fillStyle = "#101010";
+  ctx.fillStyle = theme.bg;
   ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.beginPath();
   ctx.rect(scope.x, scope.y, scope.w, scope.h);
   ctx.clip();
 
-  drawBase(ctx, vsc, nav, { land: s.maps.land, fir: s.maps.fir, gnd: s.maps.gnd, labels: true, landFill: "#222222", landStroke: alpha("150,150,150", s.brite.map), firColor: alpha("235,235,235", Math.min(100, s.brite.map * 1.3)), gndAlpha: s.brite.map / 60 });
+  drawBase(ctx, vsc, nav, { land: s.maps.land, fir: s.maps.fir, gnd: s.maps.gnd, labels: true, landFill: theme.land, landStroke: alpha(theme.landStroke, s.brite.map), firColor: alpha(theme.fir, Math.min(100, s.brite.map * 1.3)), gndAlpha: s.brite.map / 60 });
   drawRings(ctx, vsc, sc.rrCenter || { x: sc.view.cx, y: sc.view.cy }, s.rr, alpha(WHITE, s.brite.rr * 0.6));
-  drawMaps(ctx, vsc, nav, WHITE, s.brite.map, `${(CHAR_PX[s.char] || 13) - 2}px Consolas, monospace`, app.focus);
+  drawMaps(ctx, vsc, nav, MAPC, s.brite.map, `${(CHAR_PX[s.char] || 13) - 2}px Consolas, monospace`, app.focus);
 
   sc.hits = [];
   ctx.font = f;
@@ -175,14 +179,14 @@ export function drawStars(ctx, sc, app) {
   const bw = Math.max(40, Math.min(74, (r.w - 8) / defs.length - 2));
   layoutButtons(sc, defs, r.x + 4, r.y + 3, bw, DCB_H - 6);
   ctx.globalAlpha = s.brite.dcb / 100;
-  drawButtons(ctx, sc, DCB_STYLE);
+  drawButtons(ctx, sc, keyStyle(DCB_STYLE.font, DCB_STYLE.lh));
   ctx.globalAlpha = 1;
 }
 
 function drawLists(ctx, sc, app, scope, f, lh) {
   const { store } = app;
   const s = sc.set;
-  const col = alpha(GREEN, s.brite.lst);
+  const col = alpha(LISTC, s.brite.lst);
   const red = alpha(RED, 100);
   ctx.font = f;
   ctx.fillStyle = col;
